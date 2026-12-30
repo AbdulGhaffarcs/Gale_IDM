@@ -40,15 +40,15 @@ requiring a full build toolchain.
   are verified against the expected `Content-Length` before a segment is
   ever marked done.
 - **System tray** — keeps running in the background like IDM does.
-- **Automatic updates** — installed releases check GitHub for new versions,
+- **Automatic updates** — Debian and AppImage releases check GitHub for new versions,
   notify the user, and offer to download and install the update.
 
-## Requirements
+## Development requirements
 
 - Linux, with a desktop environment (X11 or Wayland via XWayland).
 - Node.js 18+ and npm.
 - `yt-dlp` on your `PATH` (or in `~/.local/bin`) if you want to download from
-  YouTube/Vimeo/etc. — install with `pip install --user yt-dlp`. Gale checks the
+  YouTube/Vimeo/etc. — install with `pip install --user 'yt-dlp[default]'`. Gale checks the
   user-local copy for updates once per day so YouTube extractor changes do not
   leave the app stuck on an old version.
   Plain HTTP(S) file downloads don't need it.
@@ -62,7 +62,9 @@ npm install
 npm start
 ```
 
-## Building a distributable (AppImage / .deb)
+## Building Linux packages (x86-64)
+
+Install bsdtar with zstd support (libarchive-tools on Kali and Ubuntu, libarchive on Arch). Run `npm run dist:kali` for the Debian package or `npm run dist:arch` for the Arch package. To also build the AppImage, run the full build below.
 
 ```bash
 npm run dist
@@ -74,19 +76,25 @@ you're online.
 
 ## Installing and updating Gale
 
-The `.deb` file is Gale's system installer for Ubuntu, Debian, Linux Mint, and
-other Debian-based distributions. Install it once using your desktop software
-installer or:
+### Kali Linux, Debian and Ubuntu
+
+From the directory containing the downloaded installer, run
 
 ```bash
-sudo apt install ./dist/gale-download-manager_1.0.4_amd64.deb
+sudo apt install ./gale-download-manager_1.0.5_amd64.deb
 ```
 
-After the first installed release, Gale checks the project's GitHub Releases
-at startup. When a newer version is available, it shows a desktop notification,
-downloads the update in the background, and offers **Restart and install**.
-The final installation may request the administrator password; users do not
-need to run `dpkg` manually for later updates.
+For video downloads, install `yt-dlp`, `ffmpeg` and a supported JavaScript runtime such as Node.js 22 or newer. The Debian package recommends these tools. Gale checks GitHub Releases for Debian package updates.
+
+### Arch Linux
+
+Install or upgrade from the local package with
+
+```bash
+sudo pacman -U ./gale-download-manager-1.0.5-1-x86_64.pkg.tar.zst
+```
+
+For video downloads, run `sudo pacman -S --needed yt-dlp ffmpeg deno`. Use the latest package filename when upgrading. Launch Gale from the application menu or with `gale-download-manager` as your regular desktop user.
 
 ### Publishing an update
 
@@ -99,9 +107,7 @@ npm version patch
 git push origin main --follow-tags
 ```
 
-GitHub Actions builds the AppImage and `.deb`, creates the GitHub Release, and
-uploads the update metadata used by installed copies of Gale. The first
-release should be tagged `v1.0.4` for this version.
+The release workflow publishes the AppImage, Debian and Arch packages alongside SHA-256 checksums and Linux update metadata. AppImage users who download videos also need a recent yt-dlp, FFmpeg and a supported JavaScript runtime on their system.
 
 ## Browser integration (Chrome, Chromium, Brave, Edge)
 

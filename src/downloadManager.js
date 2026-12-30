@@ -6,7 +6,7 @@ const https = require('https');
 const crypto = require('crypto');
 const { EventEmitter } = require('events');
 const { categorize } = require('./categorize');
-const { isStreamingUrl, getVideoInfo, getPlaylistInfo, downloadVideo } = require('./ytDlp');
+const { isStreamingUrl, getPlaylistInfo, downloadVideo } = require('./ytDlp');
 
 const MAX_REDIRECTS = 8;
 const MAX_RETRIES = 4;
@@ -120,6 +120,7 @@ async function probeUrl(urlStr) {
     headers: { Range: 'bytes=0-0' },
   });
   res.destroy();
+  if (res.statusCode >= 400) throw new Error(`HTTP ${res.statusCode}`);
   const filename =
     contentDispositionFilename(res.headers['content-disposition']) || filenameFromUrl(finalUrl);
   let totalSize = null;
@@ -185,7 +186,15 @@ class DownloadManager extends EventEmitter {
     const saved = this.store.get('downloads', []);
     for (const d of saved) {
       // Anything that was mid-flight when the app last closed comes back as paused.
+      if (d.status === 'probing') {
+        d.isStreaming = isStreamingUrl(d.url);
+        d.status = 'paused';
+      }
       if (d.status === 'downloading' || d.status === 'queued') d.status = 'paused';
+      if (d.error?.startsWith('Could not get video info:') && isStreamingUrl(d.url)) {
+        d.isStreaming = true;
+        d.outputStem = null;
+      }
       d.controllers = [];
       d.speed = 0;
       d._speedSamples = [];
@@ -251,30 +260,17 @@ class DownloadManager extends EventEmitter {
     this.emit('update', id);
 
     if (isStreamingUrl(url)) {
-      try {
-        const info = opts.videoInfo || await getVideoInfo(url);
-        const filename = this._uniqueFilename(record.dir, opts.filename || `${info.title}.mp4`);
-        record.filename = filename;
-        record.totalSize = null;
-        record.acceptsRanges = false;
-        record.category = categorize(filename);
-        record.isStreaming = true;
-        record.title = info.title;
-        record.status = 'queued';
-      } catch (err) {
-        this._setError(record, `Could not get video info: ${err.message}`);
+      record.isStreaming = true;
+      record.browser = opts.browser || null;
+      record.title = opts.videoInfo?.title;
+      record.outputStem = null;
+      if (opts.filename) {
+        record.filename = this._safeFilename(opts.filename);
+        record.outputStem = path.parse(record.filename).name;
       }
+      record.status = 'queued';
     } else {
-      try {
-        const info = await probeUrl(url);
-        record.filename = this._uniqueFilename(record.dir, opts.filename || info.filename);
-        record.totalSize = info.totalSize;
-        record.acceptsRanges = info.acceptsRanges && info.totalSize != null;
-        record.category = categorize(record.filename);
-        record.status = 'queued';
-      } catch (err) {
-        this._setError(record, `Could not reach URL: ${err.message}`);
-      }
+      await this._probeDirect(record);
     }
 
     this.emit('update', id);
@@ -283,8 +279,30 @@ class DownloadManager extends EventEmitter {
     return id;
   }
 
+  async _probeDirect(record) {
+    try {
+      const info = await probeUrl(record.url);
+      record.filename = this._uniqueFilename(record.dir, record.filename || info.filename);
+      record.totalSize = info.totalSize;
+      record.acceptsRanges = info.acceptsRanges && info.totalSize != null;
+      record.category = categorize(record.filename);
+      record.status = 'queued';
+    } catch (err) {
+      this._setError(record, `Could not reach URL: ${err.message}`);
+    }
+  }
+
+  async addCheckedDownload(url, opts) {
+    const id = await this.addDownload(url, opts);
+    const record = this.downloads.get(id);
+    if (!record || record.status === 'error') {
+      throw new Error(record?.error || 'Could not start this download.');
+    }
+    return id;
+  }
+
   async addPlaylist(url, opts = {}) {
-    const playlist = await getPlaylistInfo(url);
+    const playlist = await getPlaylistInfo(url, opts);
     const playlistDir = path.join(opts.dir || this.settings.downloadDir, this._safeFilename(playlist.title));
     const width = String(playlist.entries.length).length;
     const ids = [];
@@ -350,9 +368,10 @@ class DownloadManager extends EventEmitter {
     this._scheduleNext();
   }
 
-  resume(id) {
+  async resume(id) {
     const d = this.downloads.get(id);
     if (!d || !['paused', 'error'].includes(d.status)) return;
+    const needsProbe = !d.isStreaming && (!d.filename || d.error?.startsWith('Could not reach URL:'));
     d.error = null;
     d.completedAt = null;
     d._merging = false;
@@ -360,7 +379,14 @@ class DownloadManager extends EventEmitter {
     d._etaStr = '';
     d.speed = 0;
     d._speedSamples = [];
-    d.status = 'queued';
+    if (needsProbe) {
+      d.status = 'probing';
+      this.emit('update', id);
+      await this._probeDirect(d);
+      if (!this.downloads.has(id)) return;
+    } else {
+      d.status = 'queued';
+    }
     this.emit('update', id);
     this.persist();
     this._scheduleNext();
@@ -457,7 +483,9 @@ class DownloadManager extends EventEmitter {
     const { emitter, api } = downloadVideo(record.url, {
       format: 'best',
       outputDir: record.dir,
-      outputFilename: record.filename ? path.parse(record.filename).name : undefined,
+      outputFilename: record.outputStem === undefined && record.filename
+        ? path.parse(record.filename).name : record.outputStem,
+      browser: record.browser,
       quality: record.quality || 'best',
     });
     record.ytDlpApi = api;
@@ -467,16 +495,25 @@ class DownloadManager extends EventEmitter {
       const pct = p.percent || 0;
       record.bytesDownloaded = pct;
       record.totalSize = 100;
-      record.speed = 0;
+      const rate = /([\d.]+)([KMGT]?)i?B\/s/i.exec(p.speed || '');
+      record.speed = rate ? Number(rate[1]) * 1024 ** (' KMGT'.indexOf(rate[2].toUpperCase())) : 0;
       // Store speed string for display
       record._speedStr = p.speed || '';
       record._etaStr = p.eta || '';
       this.emit('update', record.id);
     });
 
+    emitter.on('metadata', ({ title, filename }) => {
+      record.title = title;
+      record.filename = this._safeFilename(path.basename(filename));
+      record.category = categorize(record.filename);
+      this.emit('update', record.id);
+    });
+
     emitter.on('destination', (dest) => {
       const filename = path.basename(dest);
-      record.filename = this._safeFilename(filename);
+      try { record.fileSize = fs.statSync(dest).size; } catch { record.fileSize = null; }
+      record.filename = this._safeFilename(path.basename(filename));
       record.category = categorize(record.filename);
       this.emit('update', record.id);
     });
@@ -663,6 +700,7 @@ class DownloadManager extends EventEmitter {
     let changed = false;
     for (const d of this.downloads.values()) {
       if (d.status !== 'downloading') continue;
+      if (d.isStreaming) { changed = true; continue; }
       d._speedSamples.push({ t: now, b: d.bytesDownloaded });
       d._speedSamples = d._speedSamples.filter((s) => now - s.t <= 3000);
       if (d._speedSamples.length >= 2) {

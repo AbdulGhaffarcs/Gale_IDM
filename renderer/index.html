@@ -11,42 +11,35 @@
 
   <aside class="sidebar">
     <div class="brand">
-      <span class="brand-mark">
-        <svg viewBox="0 0 24 24" width="17" height="17"><path fill="currentColor" d="M3 12c3-6 8-9 13-8-1 3-1 6 1 8-3 6-8 9-13 8 1-3 1-6-1-8z"/></svg>
-      </span>
-      <span class="brand-name">Gale</span>
+      <svg width="36" height="36" viewBox="0 0 36 36"><rect width="36" height="36" rx="11" fill="#5347df"/><path fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round" d="M7 14h14a3 3 0 1 0-3-3M10 19h16a3 3 0 1 1-3 3M7 24h8a2.5 2.5 0 1 1-2.5 2.5"/></svg><span class="brand-name">Gale</span>
     </div>
 
-    <button id="btn-add" class="new-download-btn">
-      <svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
-      New Download
-      <span id="add-badge" class="new-download-badge hidden"></span>
-    </button>
-
     <nav class="nav-section">
-      <div class="nav-heading">Downloads</div>
+      <div class="nav-heading">Library</div>
       <button class="nav-item active" data-cat="__all">
-        <span class="nav-dot dot-all"></span><span class="nav-label">All</span><span class="nav-count" data-count="__all">0</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span class="nav-label">All downloads</span><span class="nav-count" data-count="__all">0</span>
       </button>
       <button class="nav-item" data-cat="__unfinished">
-        <span class="nav-dot dot-unfinished"></span><span class="nav-label">Unfinished</span><span class="nav-count" data-count="__unfinished">0</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9m0 4v5l3 2M16 4h.1M20 8h.1"/></svg><span class="nav-label">In progress</span><span class="nav-count" data-count="__unfinished">0</span>
       </button>
+      <button class="nav-item" data-cat="__error"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v6m0 4h.1"/></svg><span class="nav-label">Failed</span><span class="nav-count" data-count="__error">0</span></button>
       <button class="nav-item" data-cat="__finished">
-        <span class="nav-dot dot-finished"></span><span class="nav-label">Finished</span><span class="nav-count" data-count="__finished">0</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6"/></svg><span class="nav-label">Completed</span><span class="nav-count" data-count="__finished">0</span>
       </button>
     </nav>
 
     <nav class="nav-section">
       <div class="nav-heading">Categories</div>
-      <button class="nav-item" data-cat="Images"><span class="nav-dot dot-images"></span><span class="nav-label">Images</span><span class="nav-count" data-count="Images">0</span></button>
-      <button class="nav-item" data-cat="Video"><span class="nav-dot dot-video"></span><span class="nav-label">Video</span><span class="nav-count" data-count="Video">0</span></button>
-      <button class="nav-item" data-cat="Music"><span class="nav-dot dot-music"></span><span class="nav-label">Music</span><span class="nav-count" data-count="Music">0</span></button>
-      <button class="nav-item" data-cat="Documents"><span class="nav-dot dot-documents"></span><span class="nav-label">Documents</span><span class="nav-count" data-count="Documents">0</span></button>
-      <button class="nav-item" data-cat="Programs"><span class="nav-dot dot-programs"></span><span class="nav-label">Programs</span><span class="nav-count" data-count="Programs">0</span></button>
-      <button class="nav-item" data-cat="Compressed"><span class="nav-dot dot-compressed"></span><span class="nav-label">Compressed</span><span class="nav-count" data-count="Compressed">0</span></button>
-      <button class="nav-item" data-cat="Other"><span class="nav-dot dot-other"></span><span class="nav-label">Other</span><span class="nav-count" data-count="Other">0</span></button>
+      <button class="nav-item" data-cat="Images"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6M15 8h.1"/></svg><span class="nav-label">Images</span><span class="nav-count" data-count="Images">0</span></button>
+      <button class="nav-item" data-cat="Video"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h12v12H3zM15 10l6-3v10l-6-3"/></svg><span class="nav-label">Video</span><span class="nav-count" data-count="Video">0</span></button>
+      <button class="nav-item" data-cat="Music"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17V5l11-2v12M9 17a3 3 0 1 1-3-3h3m11 1a3 3 0 1 1-3-3h3"/></svg><span class="nav-label">Music</span><span class="nav-count" data-count="Music">0</span></button>
+      <button class="nav-item" data-cat="Documents"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l5 5v13H6zM14 3v6h5M9 13h6m-6 4h4"/></svg><span class="nav-label">Documents</span><span class="nav-count" data-count="Documents">0</span></button>
+      <button class="nav-item" data-cat="Programs"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span class="nav-label">Programs</span><span class="nav-count" data-count="Programs">0</span></button>
+      <button class="nav-item" data-cat="Compressed"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"/></svg><span class="nav-label">Compressed</span><span class="nav-count" data-count="Compressed">0</span></button>
+      <button class="nav-item" data-cat="Other"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h7l2 2h9v12H3z"/></svg><span class="nav-label">Other</span><span class="nav-count" data-count="Other">0</span></button>
     </nav>
 
+    <button id="integration"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3zM3 10h18M7 7.5h.1"/></svg>Browser integration<i id="indicator"></i></button>
     <button id="open-settings" class="sidebar-footer-btn">
       <svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M12 8.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7zm8.94 2.5a7.94 7.94 0 00-.14-1.5l2.11-1.65a.5.5 0 00.12-.64l-2-3.46a.5.5 0 00-.6-.22l-2.49 1a8.1 8.1 0 00-1.3-.75l-.38-2.65A.5.5 0 0015.7 1h-4a.5.5 0 00-.5.43l-.38 2.65c-.46.2-.9.45-1.3.75l-2.49-1a.5.5 0 00-.6.22l-2 3.46a.5.5 0 00.12.64L6.66 9.5c-.06.5-.1.99-.1 1.5s.04 1 .1 1.5l-2.11 1.65a.5.5 0 00-.12.64l2 3.46c.14.24.42.32.6.22l2.49-1c.4.3.84.55 1.3.75l.38 2.65c.06.25.28.43.5.43h4c.25 0 .46-.18.5-.43l.38-2.65c.46-.2.9-.45 1.3-.75l2.49 1c.24.1.5 0 .6-.22l2-3.46a.5.5 0 00-.12-.64L20.8 12.5c.06-.5.1-.99.1-1.5z"/></svg>
       Settings
@@ -54,89 +47,54 @@
   </aside>
 
   <main class="content">
-    <header class="topbar">
-      <div class="search-field">
+    <header><h1 id="heading">All downloads</h1><div class="search-field">
         <svg viewBox="0 0 24 24" width="14" height="14"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M11 4a7 7 0 100 14 7 7 0 000-14zM21 21l-4.35-4.35"/></svg>
-        <input id="search" type="text" placeholder="Filter downloads…" />
+        <input id="search" type="text" placeholder="Search files or URLs" />
       </div>
 
-      <div class="control-cluster">
-        <button id="btn-start-queue" class="ctrl-btn" title="Start queue">
+      <button id="btn-add" class="new-download-btn">
+      <svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+      New download
+      <span id="add-badge" class="new-download-badge hidden"></span>
+    </button>
+
+    </header>
+    <div class="overview">
+      <div class="throughput"><div>Download speed<strong id="dash-speed">0 KB/s</strong></div>
+        <svg viewBox="0 0 168 45" preserveAspectRatio="none"><defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="#887cff" stop-opacity=".4"/><stop offset="1" stop-color="#887cff" stop-opacity="0"/></linearGradient></defs><path id="area" fill="url(#fade)"/><path id="graph" stroke="#6856e9" stroke-width="2" fill="none"/></svg>
+      </div>
+      <button data-dashboard-cat="downloading">Active<strong id="dash-active">0</strong></button>
+      <button data-dashboard-cat="queued">Queued<strong id="dash-queued">0</strong></button>
+      <button data-dashboard-cat="__finished">Completed<strong id="dash-finished">0</strong></button>
+    </div>
+    <section class="tools"><select id="filter" aria-label="Filter status"><option value="">All statuses</option><option value="downloading">Active</option><option value="paused">Paused</option><option value="queued">Queued</option><option value="completed">Completed</option><option value="error">Failed</option></select><div class="control-cluster">
+        <button id="btn-start-queue" class="ctrl-btn" title="Resume all">
           <svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
-        </button>
-        <button id="btn-stop-queue" class="ctrl-btn" title="Stop queue">
+        Resume all</button>
+        <button id="btn-stop-queue" class="ctrl-btn" title="Pause all">
           <svg viewBox="0 0 24 24" width="15" height="15"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>
-        </button>
+        Pause all</button>
         <span class="ctrl-div"></span>
         <button id="btn-resume" class="ctrl-btn" title="Resume selected">
           <svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
-        </button>
+        Resume</button>
         <button id="btn-pause" class="ctrl-btn" title="Pause selected">
           <svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
-        </button>
+        Pause</button>
         <button id="btn-remove" class="ctrl-btn" title="Remove selected">
           <svg viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M6 7h12M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2m-8 0v13a1 1 0 001 1h8a1 1 0 001-1V7" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
-        </button>
+        Remove</button>
         <span class="ctrl-div"></span>
         <button id="btn-clear-finished" class="ctrl-btn ctrl-btn-wide" title="Clear finished">
-          <svg viewBox="0 0 24 24" width="14" height="14"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M5 6h14M9 6V4h6v2m-9 0l1 14h8l1-14"/></svg>
+          <svg viewBox="0 0 24 24" width="14" height="14"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M5 6h14M9 6V4h6v2m-9 0l1 14h8l1-14"/></svg>Clear completed
         </button>
       </div>
-    </header>
-
-    <section class="dashboard-strip" aria-label="Download summary">
-      <button class="dashboard-card" data-dashboard-cat="__all">
-        <span class="dashboard-icon dashboard-icon-all">
-          <svg viewBox="0 0 24 24" width="15" height="15"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h10"/></svg>
-        </span>
-        <span>
-          <strong id="dash-total">0</strong>
-          <small>Total files</small>
-        </span>
-      </button>
-      <button class="dashboard-card" data-dashboard-cat="__unfinished">
-        <span class="dashboard-icon dashboard-icon-active">
-          <svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
-        </span>
-        <span>
-          <strong id="dash-active">0</strong>
-          <small>Active now</small>
-        </span>
-      </button>
-      <button class="dashboard-card" data-dashboard-cat="__unfinished">
-        <span class="dashboard-icon dashboard-icon-queued">
-          <svg viewBox="0 0 24 24" width="15" height="15"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M6 8h12M6 12h12M6 16h8"/></svg>
-        </span>
-        <span>
-          <strong id="dash-queued">0</strong>
-          <small>Queued</small>
-        </span>
-      </button>
-      <button class="dashboard-card" data-dashboard-cat="__finished">
-        <span class="dashboard-icon dashboard-icon-done">
-          <svg viewBox="0 0 24 24" width="15" height="15"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12l4 4L19 6"/></svg>
-        </span>
-        <span>
-          <strong id="dash-finished">0</strong>
-          <small>Finished</small>
-        </span>
-      </button>
-      <div class="dashboard-card dashboard-card-static">
-        <span class="dashboard-icon dashboard-icon-speed">
-          <svg viewBox="0 0 24 24" width="15" height="15"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg>
-        </span>
-        <span>
-          <strong id="dash-speed">0 KB/s</strong>
-          <small>Total speed</small>
-        </span>
-      </div>
     </section>
-
     <div class="table-wrap">
       <table id="downloads-table">
         <thead>
           <tr>
-            <th class="col-check"><input type="checkbox" id="select-all"/></th>
+            <th class="col-check"><input type="checkbox" id="select-all" aria-label="Select visible downloads"/></th>
             <th class="col-name sortable" data-sort="filename">Name</th>
             <th class="col-size sortable" data-sort="totalSize">Size</th>
             <th class="col-status sortable" data-sort="status">Status</th>
@@ -148,23 +106,12 @@
         </thead>
         <tbody id="table-body"></tbody>
       </table>
-      <div id="empty-state" class="empty-state hidden">
-        <svg viewBox="0 0 24 24" width="42" height="42"><path fill="none" stroke="currentColor" stroke-width="1.3" d="M3 12c3-6 8-9 13-8-1 3-1 6 1 8-3 6-8 9-13 8 1-3 1-6-1-8z"/></svg>
-        <p>No downloads here</p>
-        <span>Paste a link (including YouTube URLs) into <b>New Download</b>, or copy one anywhere and Gale will offer to grab it.</span>
-      </div>
+      <div id="empty-state" class="empty-state hidden"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><h2>No downloads yet</h2><button id="empty-action" class="btn">Add a download</button></div>
     </div>
-
-    <footer class="statusbar">
-      <span id="status-summary">0 active · 0 queued</span>
-      <div class="statusbar-pill">
-        <span id="status-selected"><svg viewBox="0 0 24 24" width="12" height="12"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M4 7h16M4 12h16M4 17h10"/></svg>0</span>
-        <span id="status-speed"><svg viewBox="0 0 24 24" width="12" height="12"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg>0 KB/s</span>
-      </div>
-    </footer>
+    <footer><span id="summary"></span><button id="activity">Transfer panel</button></footer>
   </main>
 </div>
-
+<dialog id="details"><h2>Download details</h2><dl></dl><form method="dialog"><button class="btn">Close</button></form></dialog>
 <!-- Download progress popup -->
 <div id="download-popup" class="download-popup hidden" aria-live="polite">
   <div class="download-popup-head">
@@ -185,7 +132,7 @@
 </div>
 
 <!-- Add Download modal -->
-<div id="add-modal" class="modal hidden">
+<div id="add-modal" class="modal hidden" role="dialog" aria-modal="true">
   <div class="modal-card">
     <h2>New download</h2>
     <label class="field-label">URL</label>
@@ -216,6 +163,17 @@
     <label id="add-playlist-row" class="toggle-row hidden">
       <input id="add-playlist" type="checkbox" checked /> Download the complete YouTube playlist
     </label>
+    <div id="add-login" class="hidden">
+      <label for="add-browser" class="field-label">Allow yt-dlp to read browser cookies for this download and its retries</label>
+      <select id="add-browser" class="text-input">
+        <option value="">Off</option>
+        <option value="firefox">Firefox</option>
+        <option value="chrome">Google Chrome</option>
+        <option value="chromium">Chromium</option>
+        <option value="brave">Brave</option>
+        <option value="edge">Edge</option>
+      </select>
+    </div>
     <p id="add-error" class="form-error hidden"></p>
     <div class="modal-actions">
       <button id="add-cancel" class="btn">Cancel</button>
@@ -225,9 +183,15 @@
 </div>
 
 <!-- Settings modal -->
-<div id="settings-modal" class="modal hidden">
+<div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true">
   <div class="modal-card settings-card">
     <h2>Settings</h2>
+    <div id="preferences">
+      <button data-panel="general">Downloads</button>
+      <button data-panel="browser">Browser integration</button>
+      <button data-panel="updates">Updates</button>
+    </div>
+    <section id="general">
 
     <label class="field-label">Default download folder</label>
     <div class="dir-row">
@@ -237,7 +201,7 @@
 
     <div class="field-row settings-download-fields">
       <div class="field-col field-col-narrow">
-        <label class="field-label">Max simultaneous downloads</label>
+        <label class="field-label">Parallel downloads</label>
         <input id="set-maxconc" type="number" min="1" max="10" class="text-input" />
       </div>
       <div class="field-col field-col-narrow">
@@ -245,7 +209,7 @@
         <input id="set-maxseg" type="number" min="1" max="16" class="text-input" />
       </div>
       <div class="field-col field-col-narrow">
-        <label class="field-label">Speed limit (KB/s, 0 = unlimited)</label>
+        <label class="field-label">Limit in KB/s (0 for unlimited)</label>
         <input id="set-speed" type="number" min="0" class="text-input" />
       </div>
     </div>
@@ -255,24 +219,25 @@
       Watch clipboard for download links
     </label>
 
-    <div class="browser-integration">
-      <strong>Browser integration</strong>
+    </section>
+    <div id="browser" class="browser-integration hidden">
+      <p id="receiver-status"></p>
       <span>In Chrome, Chromium, Brave, or Edge: open <code>chrome://extensions</code>, enable Developer mode, then choose <em>Load unpacked</em> and select Gale’s extension folder.</span>
       <button id="open-browser-extension" class="btn">Open extension folder</button>
 
       <label class="field-label" style="margin-top:14px">Pairing code</label>
       <span style="display:block;margin-bottom:6px">Paste this into the extension's options page (right-click its toolbar icon → Options) so only your extension can send downloads to Gale.</span>
       <div class="dir-row">
-        <input id="set-token" type="text" class="text-input mono" readonly />
+        <input id="set-token" type="password" class="text-input mono" readonly />
         <button id="set-token-copy" class="btn">Copy</button>
       </div>
       <button id="set-token-regen" class="btn" style="margin-top:8px">Regenerate code</button>
       <span id="set-token-warning" class="form-error hidden" style="margin-top:6px">A new code was generated. The old code no longer works — re-pair the extension with the new one shown above.</span>
     </div>
 
-    <div class="software-updates">
+    <div id="updates" class="software-updates hidden">
       <strong>Software updates</strong>
-      <span>Installed version <span id="update-current-version" class="mono"></span>. Gale checks GitHub Releases automatically.</span>
+      <span>Installed version <span id="update-current-version" class="mono"></span>.</span>
       <div class="update-row">
         <span id="update-status" role="status">Updates are checked automatically.</span>
         <button id="check-for-updates" class="btn">Check for updates</button>

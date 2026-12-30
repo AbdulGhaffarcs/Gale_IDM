@@ -18,7 +18,23 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Build and publish Linux packages
-        run: npx electron-builder --linux --publish always
+      - name: Install Arch packaging tools
+        run: sudo apt-get update && sudo apt-get install -y libarchive-tools
+      - name: Verify release version
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - name: Build Linux packages
+        run: npm run dist
+      - name: Publish verified release assets
+        working-directory: dist
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          packages=("Gale-$version.AppImage" "gale-download-manager_${version}_amd64.deb" "gale-download-manager-$version-1-x86_64.pkg.tar.zst")
+          test -s latest-linux.yml
+          grep -Fx "version: $version" latest-linux.yml
+          for file in "${packages[@]}"; do test -s "$file"; done
+          sums="Gale-$version-SHA256SUMS"
+          sha256sum "${packages[@]}" > "$sums"
+          sha256sum --check "$sums"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Gale $version" --generate-notes "${packages[@]}" "$sums" latest-linux.yml

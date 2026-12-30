@@ -30,7 +30,7 @@ function createWindow() {
     height: 720,
     minWidth: 860,
     minHeight: 520,
-    backgroundColor: '#14171c',
+    backgroundColor: '#ffffff',
     icon: path.join(__dirname, 'assets', 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -114,10 +114,14 @@ async function promptToInstallUpdate() {
   }
 }
 
+function supportsAppUpdates() {
+  return app.isPackaged && !require('fs').existsSync(path.join(process.resourcesPath, 'arch-package'));
+}
+
 function startAutoUpdater() {
   // Development runs have no published release metadata and must not check GitHub.
-  if (!app.isPackaged) {
-    setUpdateStatus('unavailable', 'Updates are available in installed Gale releases.');
+  if (!supportsAppUpdates()) {
+    setUpdateStatus('unavailable', app.isPackaged ? 'Install the latest Arch package with pacman -U.' : 'Updates are available in installed Gale releases.');
     return;
   }
 
@@ -178,10 +182,7 @@ function wireIpc() {
   ipcMain.handle('downloads:add', async (evt, url, opts) => {
     const normalizedUrl = String(url || '').trim();
     if (!/^https?:\/\//i.test(normalizedUrl)) throw new Error('Please enter a valid http(s) URL');
-    const id = await dm.addDownload(normalizedUrl, opts || {});
-    const record = dm.list().find((download) => download.id === id);
-    if (record && record.status === 'error') throw new Error(record.error || 'Could not start this download.');
-    return id;
+    return dm.addCheckedDownload(normalizedUrl, opts || {});
   });
   ipcMain.handle('downloads:addPlaylist', async (evt, url, opts) => {
     const normalizedUrl = String(url || '').trim();
@@ -206,7 +207,7 @@ function wireIpc() {
   ipcMain.handle('settings:save', (evt, patch) => { dm.saveSettings(patch); return dm.settings; });
   ipcMain.handle('updates:getStatus', () => ({ ...updateStatus, currentVersion: app.getVersion() }));
   ipcMain.handle('updates:check', async () => {
-    if (!app.isPackaged) {
+    if (!supportsAppUpdates()) {
       return { ...updateStatus, currentVersion: app.getVersion() };
     }
     try {
@@ -231,6 +232,7 @@ function wireIpc() {
       : path.join(__dirname, 'browser-extension');
     return shell.openPath(extensionDir);
   });
+  ipcMain.handle('browserIntegration:ready', () => !!browserReceiver?.listening);
   ipcMain.handle('browserIntegration:getToken', () => ensureBrowserToken(store));
   ipcMain.handle('browserIntegration:regenerateToken', () => regenerateBrowserToken(store));
 
@@ -245,12 +247,24 @@ function wireIpc() {
   ipcMain.handle('ytdlp:isStreamingUrl', (evt, url) => isStreamingUrl(url));
 }
 
-app.whenReady().then(() => {
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  });
+  app.whenReady().then(startGale);
+}
+
+function startGale() {
   store = new Store(path.join(USER_DATA, 'gale-store.json'), {});
   ensureBrowserToken(store); // generate the pairing code on first run, before the extension can ask for it
   dm = new DownloadManager({ store, defaultDir: DEFAULT_DOWNLOAD_DIR });
   browserReceiver = startBrowserReceiver(
-    (url, opts) => dm.addDownload(url, opts),
+    (url, opts) => dm.addCheckedDownload(url, opts),
     () => store.get('browserToken', null)
   );
   dm.on('update', (id) => mainWindow && mainWindow.webContents.send('downloads:update', id));
@@ -267,7 +281,7 @@ app.whenReady().then(() => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
     else mainWindow.show();
   });
-});
+}
 
 app.on('before-quit', () => {
   app.isQuitting = true;

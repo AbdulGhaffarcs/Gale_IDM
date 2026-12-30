@@ -23,11 +23,14 @@ async function sendToGale(url, filename, quality) {
     err.notPaired = true;
     throw err;
   }
-  if (!response.ok) throw new Error('Gale is not running.');
+  const reply = await response.json();
+  if (response.status !== 202 || !reply.id) {
+    throw new Error(reply.error || 'Gale could not accept the download.');
+  }
 }
 
 function notify(message) {
-  chrome.notifications.create({ type: 'basic', title: 'Gale', message });
+  chrome.notifications.create({ type: 'basic', iconUrl: 'icon.png', title: 'Gale', message });
 }
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -46,6 +49,8 @@ chrome.contextMenus.onClicked.addListener(async (info) => {
   }
 });
 
+chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
+
 // Handle messages from content scripts
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'download') {
@@ -55,7 +60,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message.action === 'ping') {
-    fetch(GALE_STATUS_URL)
+    getToken().then(token => fetch(GALE_STATUS_URL, { headers: { [TOKEN_HEADER]: token } }))
       .then((r) => r.json())
       .then((data) => sendResponse({ running: !!data.running, paired: !!data.paired }))
       .catch(() => sendResponse({ running: false, paired: false }));
@@ -79,6 +84,7 @@ chrome.downloads.onCreated.addListener(async (item) => {
     if (err.notPaired && !notifiedNotPaired) {
       // Only nag once per session, not on every download attempt while unpaired.
       notifiedNotPaired = true;
+      chrome.runtime.openOptionsPage();
       notify('Gale is running but not paired with this browser yet. Click the extension icon, then Options, to pair it.');
     }
     // Otherwise Gale simply isn't running: leave the browser's own download alone, silently.

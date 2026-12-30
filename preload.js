@@ -2,6 +2,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('gale', {
+  receiverReady: () => ipcRenderer.invoke('browserIntegration:ready'),
   listDownloads: () => ipcRenderer.invoke('downloads:list'),
   addDownload: (url, opts) => ipcRenderer.invoke('downloads:add', url, opts),
   addPlaylist: (url, opts) => ipcRenderer.invoke('downloads:addPlaylist', url, opts),

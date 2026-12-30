@@ -5,6 +5,8 @@ const fs = require('fs');
 const os = require('os');
 const { EventEmitter } = require('events');
 
+const bundled = path.join(process.resourcesPath || '', 'video-deps');
+const localTools = fs.existsSync(path.join(bundled, 'yt_dlp', '__main__.py'));
 const DENO_BIN = path.join(os.homedir(), '.deno', 'bin');
 const YTDLP_BIN = path.join(os.homedir(), '.local', 'bin');
 const YTDLP_UPDATE_MARKER = path.join(os.homedir(), '.cache', 'gale', 'yt-dlp-update-check');
@@ -18,7 +20,7 @@ function getEnhancedPath() {
 const YTDLP_URL_PATTERNS = [
   /^https?:\/\/(?:www\.)?youtube\.com\//i,
   /^https?:\/\/youtu\.be\//i,
-  /^https?:\/\/(?:www\.)?vimeo\.com\//i,
+  /^https?:\/\/(?:(?:www|player)\.)?vimeo\.com\//i,
   /^https?:\/\/(?:www\.)?dailymotion\.com\//i,
   /^https?:\/\/(?:www\.)?twitch\.tv\//i,
   /^https?:\/\/(?:www\.)?facebook\.com\/.*\/videos/i,
@@ -85,7 +87,7 @@ const YOUTUBE_CLIENT_ATTEMPTS = [
 ];
 
 function findYtDlp() {
-  return [path.join(YTDLP_BIN, 'yt-dlp'), 'yt-dlp', '/usr/bin/yt-dlp', '/usr/local/bin/yt-dlp'];
+  return [...(localTools ? [path.join(bundled, 'gale-yt-dlp')] : []), path.join(YTDLP_BIN, 'yt-dlp'), 'yt-dlp', '/usr/bin/yt-dlp', '/usr/local/bin/yt-dlp'];
 }
 
 function readUpdateMarker() {
@@ -128,16 +130,23 @@ async function refreshYtDlp(bin) {
 function commonYtDlpArgs(opts = {}) {
   const args = [
     '--no-warnings',
-    '--remote-components', 'ejs:github',
-    '--retries', '3',
-    '--fragment-retries', '3',
+    ...(localTools ? [] : ['--remote-components', 'ejs:github']),
+    '--socket-timeout', '15', '--retries', '5', '--fragment-retries', '5',
+    '--extractor-retries', '3', '--abort-on-unavailable-fragments',
+    '--retry-sleep', 'http:exp=1:8', '--retry-sleep', 'fragment:exp=1:8',
   ];
   // Only YouTube needs a pinned player client; passing --extractor-args for
   // other extractors can break sites that do not define that option.
   const { url, playerClient, noPlaylist = true } = opts;
+  if (isYouTubeUrl(url)) {
+    args.push('--force-ipv4', '--js-runtimes', 'node');
+  }
   if (noPlaylist) args.splice(1, 0, '--no-playlist');
   if (playerClient && isYouTubeUrl(url)) {
     args.push('--extractor-args', `youtube:player_client=${playerClient}`);
+  }
+  if (['firefox', 'chrome', 'chromium', 'brave', 'edge'].includes(opts.browser)) {
+    args.push('--cookies-from-browser', opts.browser);
   }
   return args;
 }
@@ -263,14 +272,14 @@ async function getVideoInfo(url, opts = {}) {
  * plain watch URLs so each queued item is downloaded as one video, rather than
  * re-expanding the playlist when its turn begins.
  */
-async function getPlaylistInfo(url) {
+async function getPlaylistInfo(url, opts = {}) {
   if (!isYouTubeUrl(url)) throw new Error('Playlist downloads are available for YouTube URLs only.');
   const bin = await checkYtDlpAvailable();
   if (!bin) throw new Error('yt-dlp is not installed. Install it with: pip install yt-dlp');
 
   return new Promise((resolve, reject) => {
     const proc = spawn(bin, [
-      ...commonYtDlpArgs({ url, noPlaylist: false }),
+      ...commonYtDlpArgs({ url, noPlaylist: false, browser: opts.browser }),
       '--flat-playlist',
       '--dump-single-json',
       url,
@@ -315,9 +324,10 @@ function downloadVideo(url, opts = {}) {
   const emitter_api = {
     kill: () => {
       cancelled = true;
-      if (proc) {
-        proc.kill('SIGTERM');
-        setTimeout(() => { if (proc) proc.kill('SIGKILL'); }, 3000);
+      const child = proc;
+      if (child) {
+        child.kill('SIGTERM');
+        setTimeout(() => { if (child.exitCode == null && !child.signalCode) child.kill('SIGKILL'); }, 3000).unref();
       }
     },
     process: null,
@@ -332,18 +342,22 @@ function downloadVideo(url, opts = {}) {
 
     const formatSpec = formatSpecForQuality(quality);
 
+    const escapeTemplate = value => value.replaceAll('%', '%%');
     const safeName = outputFilename
-      ? outputFilename.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_\- ]/g, '_')
-      : '%(title)s';
-    const outputTemplate = path.join(outputDir || '.', `${safeName}.%(ext)s`);
+      ? escapeTemplate(outputFilename.replace(/[\/\0]/g, '_'))
+      : '%(title).160B [%(id)s]';
+    const outputTemplate = path.join(escapeTemplate(outputDir || '.'), `${safeName}.%(ext)s`);
 
-    // Non-YouTube extractors keep yt-dlp's own client selection.
-    const attempts = isYouTubeUrl(url) ? YOUTUBE_CLIENT_ATTEMPTS : [null];
+    const attempts = isYouTubeUrl(url) && !opts.browser
+      ? [null, ...YOUTUBE_CLIENT_ATTEMPTS.filter(Boolean)] : [null];
 
     /** Spawn one yt-dlp run and resolve with its exit code. */
     const runOnce = (playerClient) => new Promise((resolve) => {
       const args = [
-        ...commonYtDlpArgs({ url, playerClient }),
+        ...commonYtDlpArgs({ url, playerClient, browser: opts.browser }),
+        '--no-simulate',
+        '--print', 'before_dl:GALE_INFO %(.{title,filename})j',
+        '--print', 'after_move:GALE_FILE %(filepath)j',
         '--newline',
         '--progress',
         '-f', formatSpec,
@@ -364,70 +378,47 @@ function downloadVideo(url, opts = {}) {
       let settled = false;
       let spawnFailed = false;
 
-      proc.stdout.on('data', (chunk) => {
+      const child = proc;
+      const lookupTimer = setTimeout(() => {
+        stderr = 'Video lookup timed out. Check your connection and resume the download.';
+        child.kill('SIGTERM');
+      }, 60000);
+      let finalPath;
+      const { createInterface } = require('readline');
+      const lines = createInterface({ input: proc.stdout });
+      lines.on('line', line => {
         if (cancelled) return;
-        const lines = chunk.toString().split('\n').filter(Boolean);
-        for (const line of lines) {
-          const destMatch = line.match(/\[download\]\s+Destination:\s+(.+)/);
-          if (destMatch) {
-            emitter.emit('destination', destMatch[1].trim());
-            continue;
+        try {
+          if (line.startsWith('GALE_INFO ')) {
+            clearTimeout(lookupTimer);
+            const { title, filename } = JSON.parse(line.slice(10));
+            if (filename) emitter.emit('metadata', { title, filename });
+          } else if (line.startsWith('GALE_FILE ')) {
+            finalPath = JSON.parse(line.slice(10));
           }
-
-          const alreadyMatch = line.match(/\[download\]\s+(.+)\s+has already been downloaded/);
-          if (alreadyMatch) {
-            emitter.emit('destination', alreadyMatch[1].trim());
-            continue;
-          }
-
-          if (line.includes('[Merger]') || line.includes('Merging')) {
-            // When yt-dlp downloads a video-only and an audio-only stream it
-            // first reports each *intermediate* file as the destination, then
-            // merges them into the real output and deletes the intermediates.
-            // The merge target is the only path that survives on disk, so it has
-            // to be the destination we report last - otherwise the download row
-            // points at a file that no longer exists.
-            const mergeMatch = line.match(/^\[Merger\]\s*Merging formats into\s+"(.+)"\s*$/);
-            if (mergeMatch) emitter.emit('destination', mergeMatch[1].trim());
-            emitter.emit('merging', true);
-            continue;
-          }
-
-          const pctMatch = line.match(/\[download\]\s+([\d.]+)%/);
-          if (pctMatch) {
-            const percent = parseFloat(pctMatch[1]);
-            const speedMatch = line.match(/at\s+([\d.]+\S*\/s)/);
-            const etaMatch = line.match(/ETA\s+(\S+)/);
-            const sizeMatch = line.match(/of\s+~?([\d.]+\S*)/);
-            emitter.emit('progress', {
-              percent,
-              speed: speedMatch ? speedMatch[1] : '',
-              eta: etaMatch ? etaMatch[1] : '',
-              totalSize: sizeMatch ? sizeMatch[1] : '',
-            });
-            continue;
-          }
-
-          if (line.includes('[download] 100%')) {
-            emitter.emit('progress', {
-              percent: 100,
-              speed: '',
-              eta: '',
-              totalSize: '',
-            });
-          }
-        }
+        } catch { /* Ignore malformed optional metadata. */ }
+        const pct = line.match(/\[download\]\s+([\d.]+)%/);
+        if (pct) emitter.emit('progress', {
+          percent: Number(pct[1]),
+          speed: line.match(/at\s+(\S+\/s)/)?.[1] || '',
+          eta: line.match(/ETA\s+(\S+)/)?.[1] || '',
+        });
       });
-
-      proc.stderr.on('data', (chunk) => {
-        stderr += chunk.toString();
-      });
-
+      proc.stderr.setEncoding('utf8');
+      proc.stderr.on('data', chunk => { stderr = (stderr + chunk).slice(-8192); });
       const finish = (code) => {
         if (settled) return;
+        clearTimeout(lookupTimer);
         settled = true;
         if (proc && !proc.killed) proc = null;
         emitter_api.process = null;
+        if (code === 0 && !cancelled) {
+          if (!finalPath || !fs.existsSync(finalPath)) {
+            stderr = 'Could not locate the finished file';
+            code = 1;
+            spawnFailed = true;
+          } else emitter.emit('destination', finalPath);
+        }
         resolve({ code, stderr, spawnFailed });
       };
 
@@ -441,6 +432,7 @@ function downloadVideo(url, opts = {}) {
     });
 
     let lastError = null;
+    let refreshed = false;
     for (const playerClient of attempts) {
       if (cancelled) return;
       const { code, stderr, spawnFailed } = await runOnce(playerClient);
@@ -451,7 +443,13 @@ function downloadVideo(url, opts = {}) {
       }
       lastError = new Error(enhanceYtDlpError(stderr || `yt-dlp exited with code ${code}`));
       if (spawnFailed) break;
-      if (isPermanentYtDlpError(stderr)) break;
+      if (isPermanentYtDlpError(stderr) || /HTTP Error (401|429)|sign in|login required|no space left|permission denied/i.test(stderr)) break;
+      if (/HTTP Error (403|410|5\d\d)|timed out|connection reset|remote end closed/i.test(stderr)) {
+        if (refreshed) break;
+        refreshed = true;
+        attempts.splice(attempts.indexOf(playerClient) + 1, 0, playerClient);
+        await new Promise(resolve => setTimeout(resolve, 2000));
+      } else if (!/format is not available|no video formats|unsupported client|po token/i.test(stderr)) break;
       // Retry the next client. --continue resumes any bytes already fetched, and
       // the destination is fixed by the output template, so retrying is cheap.
     }

@@ -19,7 +19,8 @@ async function load() {
 async function save() {
   const value = tokenInput.value.trim();
   await chrome.storage.local.set({ galeToken: value });
-  setStatus(value ? 'Saved.' : 'Cleared.', 'ok');
+  if (value) await testConnection();
+  else setStatus('Cleared.', 'ok');
 }
 
 async function testConnection() {

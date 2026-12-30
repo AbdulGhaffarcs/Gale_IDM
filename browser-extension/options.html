@@ -11,14 +11,14 @@
   <p>Open Gale, go to <strong>Settings</strong>, and copy the pairing code shown there. Paste it below.</p>
 
   <label for="token">Pairing code</label>
-  <input id="token" type="text" autocomplete="off" spellcheck="false" placeholder="Paste the code from Gale &gt; Settings" />
+  <input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="Paste the code from Gale &gt; Settings" />
 
   <div class="row">
-    <button id="save">Save</button>
+    <button id="save">Save and test</button>
     <button id="test" class="secondary">Test connection</button>
   </div>
 
-  <p id="status" class="status"></p>
+  <p id="status" role="status" class="status"></p>
 </div>
 <script src="options.js"></script>
 </body>

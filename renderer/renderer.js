@@ -13,9 +13,9 @@ const el = (id) => document.getElementById(id);
 const tableBody = el('table-body');
 const emptyState = el('empty-state');
 const popupState = {
-  dismissed: false,
+  dismissed: true,
   minimized: false,
-  knownIds: new Set(),
+
 };
 
 function fmtBytes(n) {
@@ -85,14 +85,16 @@ function hexToRgba(hex, alpha) {
 function matchesCategory(d, cat) {
   if (cat === '__all') return true;
   if (cat === '__finished') return d.status === 'completed';
-  if (cat === '__unfinished') return d.status !== 'completed';
+  if (cat === '__error') return d.status === 'error';
+  if (cat === '__unfinished') return !['completed','error'].includes(d.status);
   return d.category === cat;
 }
 
 function updateCounts() {
-  const counts = { __all: state.downloads.length, __finished: 0, __unfinished: 0 };
+  const counts = { __all: state.downloads.length, __finished: 0, __unfinished: 0, __error: 0 };
   for (const d of state.downloads) {
     if (d.status === 'completed') counts.__finished += 1;
+    else if (d.status === 'error') counts.__error += 1;
     else counts.__unfinished += 1;
     counts[d.category] = (counts[d.category] || 0) + 1;
   }
@@ -100,7 +102,7 @@ function updateCounts() {
     const key = elm.dataset.count;
     elm.textContent = counts[key] || 0;
   });
-  el('dash-total').textContent = counts.__all;
+
   el('dash-finished').textContent = counts.__finished;
 }
 
@@ -109,15 +111,15 @@ function updateStatusBar() {
   const queued = state.downloads.filter((d) => d.status === 'queued').length;
   const totalSpeed = state.downloads.reduce((s, d) => s + (d.status === 'downloading' ? d.speed : 0), 0);
   const speedText = fmtSpeed(totalSpeed) === '—' ? '0 KB/s' : fmtSpeed(totalSpeed);
-  el('status-summary').textContent = `${active} active · ${queued} queued`;
-  el('status-speed').lastChild.textContent = speedText;
-  el('status-selected').lastChild.textContent = String(state.selected.size);
+  el('summary').textContent = `${tableBody.rows.length} of ${state.downloads.length} downloads · ${state.selected.size} selected`;
+  currentSpeed = totalSpeed;
   el('dash-active').textContent = active;
   el('dash-queued').textContent = queued;
   el('dash-speed').textContent = speedText;
 }
 
 function sortValue(d, key) {
+  if (key === 'totalSize' && d.isStreaming) return d.fileSize || 0;
   if (key === 'eta') return timeLeftSeconds(d) ?? Infinity;
   if (key === 'speed') return d.status === 'downloading' ? d.speed || 0 : -1;
   if (key === 'filename') return (d.filename || '').toLowerCase();
@@ -142,7 +144,7 @@ function statusText(status, pct) {
   if (status === 'paused') return `Paused ${pct}%`;
   if (status === 'probing') return 'Resolving…';
   if (status === 'queued') return 'Queued';
-  if (status === 'completed') return 'Finished';
+  if (status === 'completed') return 'Completed';
   if (status === 'error') return 'Error';
   return status;
 }
@@ -158,6 +160,7 @@ function statusLabel(d, pct = progressPercent(d)) {
 }
 
 function errorSummary(error) {
+  if (/macos OAuth token|only works when logged-in|sign in|login required/i.test(error)) return 'Sign in and add again with browser cookies';
   return String(error || '')
     .replace(/^yt-dlp error:\s*/i, '')
     .split('\n')
@@ -172,19 +175,6 @@ function isPopupActiveStatus(status) {
 function shouldShowInPopup(d) {
   if (isPopupActiveStatus(d.status)) return true;
   return d.status === 'completed' && d.completedAt && Date.now() - d.completedAt < 12000;
-}
-
-function notePopupDownloads() {
-  const nextIds = new Set();
-  let hasNewDownload = false;
-  for (const d of state.downloads) {
-    nextIds.add(d.id);
-    if (!popupState.knownIds.has(d.id) && ['probing', 'queued', 'downloading'].includes(d.status)) {
-      hasNewDownload = true;
-    }
-  }
-  popupState.knownIds = nextIds;
-  if (hasNewDownload) popupState.dismissed = false;
 }
 
 function popupActionButtons(d) {
@@ -231,6 +221,24 @@ function rowActionButtons(d) {
 }
 
 async function runDownloadAction(action, id) {
+  if (action === 'details') {
+    const d = state.downloads.find(item => item.id === id);
+    if (!d) return;
+    const fields = { File: d.filename, Status: statusLabel(d), Error: d.error, Source: d.url,
+      Folder: d.dir, Added: new Date(d.addedAt).toLocaleString() };
+    const list = el('details').querySelector('dl');
+    list.replaceChildren();
+    for (const [label, value] of Object.entries(fields)) {
+      if (!value) continue;
+      const term = document.createElement('dt');
+      const description = document.createElement('dd');
+      term.textContent = label;
+      description.textContent = value;
+      list.append(term, description);
+    }
+    el('details').showModal();
+    return;
+  }
   if (action === 'pause') await window.gale.pause(id);
   if (action === 'resume') await window.gale.resume(id);
   if (action === 'show') await window.gale.showInFolder(id);
@@ -243,7 +251,7 @@ function renderDownloadPopup() {
   const body = el('download-popup-body');
   if (!popup || !body) return;
 
-  notePopupDownloads();
+
   const items = state.downloads
     .filter(shouldShowInPopup)
     .sort((a, b) => {
@@ -254,6 +262,7 @@ function renderDownloadPopup() {
     .slice(0, 4);
   const activeCount = state.downloads.filter((d) => d.status === 'downloading').length;
 
+  el('activity').disabled = !items.length;
   popup.classList.toggle('hidden', popupState.dismissed || items.length === 0);
   popup.classList.toggle('is-minimized', popupState.minimized);
   el('download-popup-count').textContent = activeCount === 1 ? '1 active' : `${activeCount} active`;
@@ -268,7 +277,7 @@ function renderDownloadPopup() {
     return `
       <div class="download-popup-item">
         <div class="download-popup-item-main">
-          <div class="download-popup-name" title="${escapeHtml(d.filename || '')}">${escapeHtml(d.filename || 'resolving…')}</div>
+          <div class="download-popup-name" title="${escapeHtml(d.filename || '')}">${escapeHtml(d.filename || d.title || d.url)}</div>
           <div class="download-popup-detail">${escapeHtml(detail)}</div>
           <div class="download-popup-track"><div class="download-popup-fill status-${d.status}" style="width:${pct}%"></div></div>
         </div>
@@ -286,13 +295,42 @@ function renderDownloadPopup() {
   });
 }
 
-function render() {
-  let filtered = state.downloads
-    .filter((d) => matchesCategory(d, state.category))
-    .filter((d) => !state.search || d.filename?.toLowerCase().includes(state.search.toLowerCase()));
-  filtered = sortDownloads(filtered);
+let currentSpeed = 0;
+const samples = Array(42).fill(0);
+function drawSpeed() {
+  samples.shift();
+  samples.push(currentSpeed);
+  const peak = Math.max(1, ...samples);
+  const points = samples.map((v, i) => `${i * 168 / 41},${42 - 39 * v / peak}`).join(' L');
+  el('graph').setAttribute('d', 'M' + points);
+  el('area').setAttribute('d', 'M' + points + ' L168,45 L0,45 Z');
+}
+drawSpeed();
+setInterval(drawSpeed, 1000);
 
+function visibleDownloads() {
+  const query = state.search.trim().toLowerCase();
+  const status = el('filter').value;
+  return state.downloads.filter(d => matchesCategory(d, state.category)
+    && (!status || d.status === status)
+    && [d.filename, d.title, d.url].some(v => v?.toLowerCase().includes(query)));
+}
+
+function render() {
+  const filtered = sortDownloads(visibleDownloads());
+  const visibleIds = new Set(filtered.map(d => d.id));
+  for (const id of state.selected) if (!visibleIds.has(id)) state.selected.delete(id);
+  const master = el('select-all');
+  master.checked = filtered.length > 0 && state.selected.size === filtered.length;
+  master.indeterminate = state.selected.size > 0 && !master.checked;
+  master.disabled = !filtered.length;
+  const hasDownloads = state.downloads.length > 0;
+  emptyState.querySelector('h2').textContent = hasDownloads ? 'No matching downloads' : 'No downloads yet';
+  el('empty-action').textContent = hasDownloads ? 'Reset filters' : 'Add a download';
   emptyState.classList.toggle('hidden', filtered.length > 0);
+  const focus = document.activeElement;
+  const focusedRow = focus.closest('tr')?.dataset.id;
+  const action = focus.dataset.rowAction;
   tableBody.innerHTML = '';
 
   for (const d of filtered) {
@@ -314,14 +352,14 @@ function render() {
       <td><div class="accent-strip" style="background:${meta.color}"></div><input type="checkbox" class="row-check" ${state.selected.has(d.id) ? 'checked' : ''}/></td>
       <td>
         <div class="file-cell">
-          <div class="file-icon-swatch" style="background:${hexToRgba(meta.color, 0.16)};color:${meta.color}">${meta.icon}</div>
+          <div class="file-icon-swatch" style="background:${hexToRgba(meta.color, 0.16)};color:${meta.color}"><svg width="19" height="19" viewBox="0 0 24 24">${meta.icon}</svg></div>
           <div style="min-width:0">
-            <div class="file-name" title="${escapeHtml(d.filename || '')}">${escapeHtml(d.filename || 'resolving…')}</div>
-            <div class="file-category">${meta.label}</div>
+            <div class="file-name" title="${escapeHtml(d.filename || '')}">${escapeHtml(d.filename || d.title || d.url)}</div>
+            <div class="file-category">${meta.label} · ${escapeHtml(URL.canParse(d.url) ? new URL(d.url).hostname : '')}</div>
           </div>
         </div>
       </td>
-      <td class="mono">${d.isStreaming ? (d.title || '—') : fmtBytes(d.totalSize)}</td>
+      <td class="mono">${fmtBytes(d.isStreaming ? d.fileSize : d.totalSize)}</td>
       <td>
         <div class="status-cell">
           <span class="status-badge status-${d.status}">${statusLabelText}</span>
@@ -332,7 +370,7 @@ function render() {
       <td class="mono">${d.status === 'downloading' ? speedText : '—'}</td>
       <td class="mono">${fmtTimeLeft(d)}</td>
       <td class="mono">${fmtRelative(d.addedAt)}</td>
-      <td><div class="row-actions">${rowActionButtons(d)}</div></td>
+      <td><div class="row-actions">${rowActionButtons(d)}<button class="row-action-btn info" title="Download details" data-row-action="details" data-id="${d.id}">ⓘ</button></div></td>
     `;
 
     tr.addEventListener('click', (e) => {
@@ -352,6 +390,9 @@ function render() {
     }
 
     tableBody.appendChild(tr);
+    if (focusedRow === d.id) {
+      tr.querySelector(action ? `[data-row-action="${action}"]` : '.row-check')?.focus({ preventScroll: true });
+    }
   }
 
   updateCounts();
@@ -364,7 +405,7 @@ function render() {
 function escapeHtml(s) {
   const div = document.createElement('div');
   div.textContent = s;
-  return div.innerHTML;
+  return div.innerHTML.replaceAll('"', '&quot;');
 }
 
 function toggleSelect(id, additive) {
@@ -376,8 +417,12 @@ function toggleSelect(id, additive) {
 
 function updateToolbarState() {
   const any = state.selected.size > 0;
-  el('btn-resume').disabled = !any;
-  el('btn-pause').disabled = !any;
+  const actionable = (...statuses) => state.downloads.some(d =>
+    (!any || state.selected.has(d.id)) && statuses.includes(d.status));
+  el('btn-resume').disabled = el('btn-start-queue').disabled = !actionable('paused', 'error');
+  el('btn-pause').disabled = el('btn-stop-queue').disabled = !actionable('queued', 'downloading');
+  el('btn-clear-finished').disabled = !state.downloads.some(d => d.status === 'completed');
+  document.querySelector('.control-cluster').classList.toggle('selection', any);
   el('btn-remove').disabled = !any;
 }
 
@@ -422,7 +467,11 @@ document.querySelectorAll('.nav-item').forEach((btn) => {
 });
 
 document.querySelectorAll('[data-dashboard-cat]').forEach((btn) => {
-  btn.addEventListener('click', () => setCategory(btn.dataset.dashboardCat));
+  btn.addEventListener('click', () => {
+    setCategory('__all');
+    el('filter').value = btn.dataset.dashboardCat === '__finished' ? 'completed' : btn.dataset.dashboardCat;
+    render();
+  });
 });
 
 el('search').addEventListener('input', (e) => {
@@ -433,6 +482,8 @@ el('search').addEventListener('input', (e) => {
 function setCategory(cat) {
   document.querySelectorAll('.nav-item').forEach((b) => b.classList.toggle('active', b.dataset.cat === cat));
   document.querySelectorAll('[data-dashboard-cat]').forEach((b) => b.classList.toggle('is-active', b.dataset.dashboardCat === cat));
+  el('heading').textContent = document.querySelector('.nav-item.active .nav-label').textContent;
+  el('filter').value = '';
   state.category = cat;
   render();
 }
@@ -487,6 +538,7 @@ async function openAddModal(prefillUrl) {
   const settings = await window.gale.getSettings();
   defaultDir = settings.downloadDir;
   el('add-url').value = prefillUrl || (await window.gale.readClipboard()) || '';
+  el('add-browser').value = '';
   el('add-dir').value = defaultDir;
   el('add-segments').value = settings.maxSegments;
   el('add-error').classList.add('hidden');
@@ -498,6 +550,7 @@ async function openAddModal(prefillUrl) {
 async function detectUrlType(url) {
   const requestId = ++detectUrlRequest;
   const playlistUrl = isYouTubePlaylistUrl(url);
+  el('add-login').classList.add('hidden');
   if (!url) {
     isStreamingUrlDetected = false;
     isYouTubePlaylistDetected = false;
@@ -512,6 +565,7 @@ async function detectUrlType(url) {
     isYouTubePlaylistDetected = playlistUrl;
     isStreamingUrlDetected = streaming || playlistUrl;
     if (isStreamingUrlDetected) {
+      el('add-login').classList.remove('hidden');
       el('add-quality-row').classList.remove('hidden');
       el('add-segments-row').classList.add('hidden');
     } else {
@@ -532,7 +586,7 @@ async function detectUrlType(url) {
 function closeAddModal() { el('add-modal').classList.add('hidden'); }
 
 el('btn-add').addEventListener('click', () => openAddModal());
-el('add-url').addEventListener('input', (e) => detectUrlType(e.target.value));
+el('add-url').addEventListener('input', (e) => { el('add-browser').value = ''; detectUrlType(e.target.value); });
 el('add-cancel').addEventListener('click', closeAddModal);
 el('add-browse').addEventListener('click', async () => {
   const dir = await window.gale.chooseDir();
@@ -557,6 +611,7 @@ el('add-confirm').addEventListener('click', async () => {
     const opts = { dir, segments };
     if (isStreamingUrlDetected) {
       opts.quality = quality;
+      opts.browser = el('add-browser').value;
     }
     await (isYouTubePlaylistDetected && el('add-playlist').checked
       ? await window.gale.addPlaylist(url, opts)
@@ -582,7 +637,19 @@ function renderUpdateStatus(status) {
   el('check-for-updates').disabled = checking || status.state === 'unavailable';
 }
 
+function showPanel(name) {
+  document.querySelectorAll('[data-panel]').forEach(button => {
+    const current = button.dataset.panel === name;
+    button.setAttribute('aria-pressed', String(current));
+    el(button.dataset.panel).classList.toggle('hidden', !current);
+  });
+}
+document.querySelectorAll('[data-panel]').forEach(button => {
+  button.onclick = () => showPanel(button.dataset.panel);
+});
+
 async function openSettingsModal() {
+  showPanel('general');
   const s = await window.gale.getSettings();
   el('set-dir').value = s.downloadDir;
   el('set-maxconc').value = s.maxConcurrent;
@@ -611,6 +678,8 @@ el('set-token-copy').addEventListener('click', async () => {
     tokenInput.select();
     document.execCommand('copy');
   }
+  el('set-token-copy').textContent = 'Copied';
+  setTimeout(() => { el('set-token-copy').textContent = 'Copy'; }, 1600);
 });
 el('set-token-regen').addEventListener('click', async () => {
   const ok = window.confirm('This invalidates the current pairing code. Any browser extension paired with the old code will need to be re-paired. Continue?');
@@ -624,6 +693,14 @@ el('check-for-updates').addEventListener('click', async () => {
 });
 window.gale.onAppUpdateStatus(renderUpdateStatus);
 el('set-save').addEventListener('click', async () => {
+  for (const input of document.querySelectorAll('#settings-modal input[type=number]')) {
+    input.required = true;
+    if (!input.checkValidity()) {
+      showPanel('general');
+      input.reportValidity();
+      return;
+    }
+  }
   await window.gale.saveSettings({
     downloadDir: el('set-dir').value.trim(),
     maxConcurrent: parseInt(el('set-maxconc').value, 10) || 3,
@@ -688,8 +765,7 @@ el('update-toast-dismiss').addEventListener('click', hideUpdateToast);
 
 el('select-all').addEventListener('change', (e) => {
   if (e.target.checked) {
-    state.downloads
-      .filter((d) => matchesCategory(d, state.category))
+    visibleDownloads()
       .forEach((d) => state.selected.add(d.id));
   } else {
     state.selected.clear();
@@ -707,6 +783,40 @@ el('download-popup-minimize').addEventListener('click', () => {
   renderDownloadPopup();
 });
 
+el('filter').onchange = render;
+el('empty-action').onclick = () => {
+  if (!state.downloads.length) return openAddModal();
+  el('search').value = state.search = '';
+  setCategory('__all');
+};
+el('activity').onclick = () => {
+  popupState.dismissed = !popupState.dismissed;
+  popupState.minimized = false;
+  renderDownloadPopup();
+};
+el('integration').onclick = async () => {
+  await openSettingsModal();
+  showPanel('browser');
+};
+async function updateReceiver() {
+  const listening = await window.gale.receiverReady();
+  el('indicator').classList.toggle('ready', listening);
+  const message = listening ? 'Receiver ready. Test pairing in your extension settings.' :
+    'Receiver unavailable. Quit other Gale instances and restart Gale.';
+  el('integration').title = el('receiver-status').textContent = message;
+}
+updateReceiver();
+setInterval(updateReceiver, 5000);
+document.addEventListener('keydown', e => {
+  if (el('details').open) return;
+  if (e.key === 'Escape') {
+    closeSettingsModal();
+    closeAddModal();
+  }
+  if (document.querySelector('.modal:not(.hidden)')) return;
+  if (e.ctrlKey && e.key === 'f') { e.preventDefault(); el('search').focus(); }
+  if (e.ctrlKey && e.key === 'n') { e.preventDefault(); openAddModal(); }
+});
 setCategory(state.category);
 refresh();
 setInterval(refresh, 4000); // safety-net poll in case an event was missed
